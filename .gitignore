@@ -32,3 +32,6 @@ datos_privados/
 *.njsproj
 *.sln
 *.sw?
+
+# Claude Code skills are installed locally (see CLAUDE.md), never versioned.
+.claude/skills/

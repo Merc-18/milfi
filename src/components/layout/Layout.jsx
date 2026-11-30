@@ -5,13 +5,19 @@ import AuthGate from '../auth/AccessGuards.jsx';
 import DataSync from '../auth/DataSync.jsx';
 import FiorellaNav from '../FiorellaNav.jsx';
 import DemoBadge from '../DemoBadge.jsx';
-import { APP_VERSION, BUILD_DETAILS, versionLabel } from '../../presentation/version.js';
+import HeaderStamps from './HeaderStamps.jsx';
 
 const MODULES = [
   { to: '/', icon: Home, label: 'Inicio', end: true },
   { to: '/fiorella', icon: Flower2, label: 'Fiorella', end: false },
   { to: '/control', icon: Users, label: 'Control M&F', end: false },
 ];
+
+// Press feedback on every header link: a short, subtle scale (transform only).
+const pressClass = 'transition-transform duration-150 ease-snappy active:scale-[0.97]';
+const linkClass = `flex items-center gap-2 rounded-xl py-2 min-h-11 text-sm ${pressClass}`;
+const mobileNavClass = 'md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/90 backdrop-blur-md border-t border-secundario rounded-t-[28px] '
+  + 'shadow-[0_-8px_30px_rgba(0,0,0,0.04)] pb-safe pt-2 px-6 flex justify-between items-center';
 
 export default function Layout() {
   const { pathname } = useLocation();
@@ -22,22 +28,20 @@ export default function Layout() {
       <header className="sticky top-0 z-40 border-b border-secundario/70 bg-fondo/90 backdrop-blur-md pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:gap-4 md:px-8">
           <div className="flex min-w-0 flex-col">
-            <NavLink to="/" className="flex items-center gap-2 font-bold text-lg min-h-11">
+            <NavLink to="/" className={`flex items-center gap-2 self-start font-bold text-lg min-h-11 ${pressClass}`}>
               <img src="/logo.png" alt="" className="h-8 w-8 rounded-xl object-cover" />MilFi</NavLink>
-            <span className="text-[10px] leading-tight tabular-nums text-texto" data-testid="build-stamp" title={versionLabel} aria-label={versionLabel}>
-              <time className="block" dateTime={BUILD_DETAILS?.dateTime}>Actualizado: {BUILD_DETAILS?.label ?? 'sin fecha disponible'}</time>
-              <span className="block" data-testid="commit-version">Versión {APP_VERSION}</span>
-            </span>
+            <HeaderStamps />
           </div>
           <nav aria-label="Módulos de MilFi" className="hidden md:flex items-center gap-1">
             {MODULES.map(item => <NavLink key={item.to} to={item.to} end={item.end}
-              className={({ isActive }) => `flex items-center gap-2 rounded-xl px-4 py-2 min-h-11 text-sm ${isActive ? 'bg-principal font-bold' : 'hover:bg-white'}`}>
+              className={({ isActive }) => `${linkClass} px-4 ${isActive ? 'bg-principal font-bold' : 'hover:bg-white'}`}>
               <item.icon size={18} aria-hidden="true" />{item.label}</NavLink>)}
           </nav>
           <div className="flex items-center gap-1 sm:gap-2">
           <DemoBadge />
-          <NavLink to="/acceso" className={({ isActive }) => `flex items-center gap-2 rounded-xl px-3 py-2 min-h-11 text-sm ${isActive ? 'bg-principal font-bold' : 'hover:bg-white'}`}>
-            <UserRound size={18} aria-hidden="true" />Acceso</NavLink>
+          <NavLink to="/acceso" className={({ isActive }) => `${linkClass} px-3 ${isActive ? 'bg-principal font-bold' : 'hover:bg-white'}`}>
+            {/* Icon only on phones, so the stamps under the logo keep their width. */}
+            <UserRound size={18} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Acceso</span></NavLink>
           </div>
         </div>
         {pathname.startsWith('/fiorella') && <FiorellaNav />}
@@ -49,11 +53,12 @@ export default function Layout() {
       </main>
 
 
-      <nav aria-label="Módulos de MilFi (móvil)" className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/90 backdrop-blur-md border-t border-secundario rounded-t-[28px] shadow-[0_-8px_30px_rgba(0,0,0,0.04)] pb-safe pt-2 px-6 flex justify-between items-center">
+      <nav aria-label="Módulos de MilFi (móvil)" className={mobileNavClass}>
         {MODULES.map(item => (
-          <NavLink key={item.to} to={item.to} end={item.end} className="flex-1 flex justify-center">
+          <NavLink key={item.to} to={item.to} end={item.end} className={`flex-1 flex justify-center ${pressClass}`}>
             {({ isActive }) => (
-              <div className={`flex flex-col items-center justify-center w-20 h-14 rounded-2xl transition-colors ${isActive ? 'bg-principal text-texto font-bold' : 'text-texto-light'}`}>
+              <div className={`flex flex-col items-center justify-center w-20 h-14 rounded-2xl transition-colors
+                ${isActive ? 'bg-principal text-texto font-bold' : 'text-texto-light'}`}>
                 <item.icon size={22} strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
                 <span className="text-[11px] mt-0.5">{item.label}</span>
               </div>

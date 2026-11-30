@@ -23,6 +23,9 @@
   --radius-2xl: 24px;
   
   --shadow-soft: 0 2px 8px rgba(0,0,0,0.04);
+
+  /* Strong ease-out for UI feedback (press, value change): starts fast. */
+  --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @layer base {
