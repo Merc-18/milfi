@@ -193,16 +193,17 @@ test('daily PWA: two real compilations replace cached version and retain fixed P
     await browser.page('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
     await browser.waitFor(`document.querySelector('[data-testid=commit-version]')?.textContent === '${builds[0].version}'`);
     await browser.waitFor('!!navigator.serviceWorker.controller');
-    const first = await browser.evaluate('({ label: document.querySelector("[data-testid=build-stamp]").textContent, ' +
+    const first = await browser.evaluate('({ label: document.querySelector("[data-testid=build-stamp] [aria-hidden]").textContent, ' +
       'time: document.querySelector("[data-testid=build-stamp] time").dateTime })');
-    assert.match(first.label, /^Actualizado \d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · \S+$/);
-    // One line that fits the 320 px header, with the full label for assistive technology.
+    assert.match(first.label, /^Compilación \d{2}\/\d{2}\/\d{4} · \d{2}:\d{2}Versión \S+$/);
+    // At most two clean lines in the 320 px header (with the demo badge), with the full label for assistive technology.
     await browser.page('Emulation.setDeviceMetricsOverride', { width: 320, height: 700, deviceScaleFactor: 1, mobile: true });
     const stamp = await browser.evaluate(`(() => { const el = document.querySelector('[data-testid=build-stamp]');
       const bar = document.querySelector('header > div');
-      return { lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)), label: el.getAttribute('aria-label'),
+      return { lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
+        label: el.querySelector('.sr-only').textContent,
         title: el.title, fits: bar.scrollWidth <= bar.clientWidth && document.documentElement.scrollWidth <= innerWidth }; })()`);
-    assert.deepEqual([stamp.lines, stamp.fits, stamp.title === stamp.label], [1, true, true], JSON.stringify(stamp));
+    assert.deepEqual([stamp.lines <= 2, stamp.fits, stamp.title === stamp.label], [true, true, true], JSON.stringify(stamp));
     assert.match(stamp.label, /^Versión \S+, compilado \d{2}\/\d{2}\/\d{4} · \d{2}:\d{2} \(Perú\)$/);
     const builtAt = new Date(first.time).getTime();
     assert.ok(builtAt >= builds[0].started - 1000 && builtAt <= builds[0].finished, first.time);

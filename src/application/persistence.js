@@ -1,5 +1,6 @@
 import {
-  COLUMNS, commitmentFromRow, commitmentToRow, controlMovementFromRow, controlMovementToRow, controlReviewsToRows, createRepository, fixedBudgetFromRow, fixedBudgetToRow,
+  COLUMNS, commitmentFromRow, commitmentToRow, controlMovementFromRow, controlMovementToRow, controlReviewsToRows, createRepository,
+  fixedBudgetFromRow, fixedBudgetToRow,
   monthlyPlanFromRow, monthlyPlanToRow, persistenceErrorCode, reviewFromRow, savingsGoalFromRow, savingsGoalToRow, variableExpenseFromRow, variableExpenseToRow,
 } from '../infrastructure/supabase/repositories.js';
 
@@ -53,7 +54,8 @@ export function createMilfiPersistence(client, { householdId }) {
     async loadFiorellaHistory() {
       const result = await auditEvents('fiorella');
       if (!result.ok) return result;
-      return { ok: true, events: result.rows.filter(row => FROM_TABLE[row.table_name] && row.table_name !== 'fiorella_savings_goals' && row.action !== 'delete').map(row => {
+      return { ok: true, events: result.rows
+        .filter(row => FROM_TABLE[row.table_name] && row.table_name !== 'fiorella_savings_goals' && row.action !== 'delete').map(row => {
         const after = FROM_TABLE[row.table_name](row.after);
         return { id: `audit-${row.id}`, recordId: row.record_id, revision: row.revision, period: after.period, moduleId: 'fiorella', origin: after.origin,
           actorId: row.actor_id, action: row.action === 'insert' ? 'created' : 'updated', occurredAt: new Date(row.occurred_at).toISOString(),
@@ -97,19 +99,39 @@ export function createMilfiPersistence(client, { householdId }) {
       if (!inserted.ok) return { ok: false, errors: [inserted.code], partial: changed };
       return { ok: true, value: { ...current, manualReviews: [...(previous.manualReviews ?? []), reviewFromRow(inserted.row)] } };
     },
+    // The last persisted write of either module, from the audit trail (RLS applies):
+    // one row per module, only who and when, never the before/after snapshots.
+    async loadLastChange() {
+      const latest = await Promise.all(['fiorella', 'control-mf'].map(module => client.from('audit_events').select('id, actor_id, occurred_at, module')
+        .eq('household_id', householdId).eq('module', module).order('id', { ascending: false }).limit(1)));
+      const failed = latest.find(result => result.error);
+      if (failed) return failure(failed.error);
+      const [row] = latest.flatMap(result => result.data ?? [])
+        .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at) || b.id - a.id);
+      if (!row) return { ok: true, change: null };
+      let actor = null;
+      if (row.actor_id) {
+        const profile = await client.from('profiles').select('identity').eq('user_id', row.actor_id).eq('household_id', householdId).maybeSingle();
+        if (!profile.error && ['milton', 'fiorella'].includes(profile.data?.identity)) actor = profile.data.identity;
+      }
+      return { ok: true, change: { occurredAt: new Date(row.occurred_at).toISOString(), actor, module: row.module } };
+    },
     async loadControlHistory() {
       const result = await auditEvents('control-mf');
       if (!result.ok) return result;
       return { ok: true, events: result.rows.filter(row => row.table_name === 'control_movements').map(row => ({ id: `audit-${row.id}`, recordId: row.record_id,
-        action: row.action === 'insert' ? 'create' : row.action === 'update' ? 'edit' : 'delete', occurredAt: new Date(row.occurred_at).toISOString(), actorId: row.actor_id,
+        action: row.action === 'insert' ? 'create' : row.action === 'update' ? 'edit' : 'delete',
+        occurredAt: new Date(row.occurred_at).toISOString(), actorId: row.actor_id,
         before: row.before ? controlMovementFromRow(row.before) : null, after: row.after ? controlMovementFromRow(row.after) : null })).reverse() };
     },
     // Atomic: batch, movements and their reviews are inserted in one transaction (RPC).
     async importPrepared(batch, records) {
       const movements = records.map(record => ({ ...controlMovementToRow(record, householdId), reviews: controlReviewsToRows(record, householdId, null)
-        .map(({ review_type, field, decision, binding, reason, evidence_reference }) => ({ review_type, field, decision, binding, reason, evidence_reference })) }));
+        .map(({ review_type, field, decision, binding, reason, evidence_reference }) =>
+          ({ review_type, field, decision, binding, reason, evidence_reference })) }));
       const { data, error } = await client.rpc('import_control_batch', {
-        batch: { household_id: householdId, source_fingerprint: batch.fingerprint, file_name: batch.fileName ?? null, sheet_summary: batch.sheets ?? [] }, movements });
+        batch: { household_id: householdId, source_fingerprint: batch.fingerprint, file_name: batch.fileName ?? null, sheet_summary: batch.sheets ?? [] },
+        movements });
       return error ? failure(error) : { ok: true, value: { batchId: data.batch_id, movementIds: data.movement_ids } };
     },
     columns: COLUMNS,

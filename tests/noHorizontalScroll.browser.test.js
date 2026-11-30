@@ -43,6 +43,6 @@ test('no route scrolls horizontally from 320 to 1280 px', { timeout: 180000 }, a
   } finally {
     if (browser) await browser.close();
     await server.close();
-    await rm(profile, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });

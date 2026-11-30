@@ -89,6 +89,6 @@ test('Control completion in browser: currency balances, charts and contribution 
   } finally {
     if (browser) await browser.close();
     await server.close();
-    await rm(profile, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
