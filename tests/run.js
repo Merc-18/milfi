@@ -35,3 +35,4 @@ import './dailyControl.test.js';
 import './moneyText.test.js';
 import './controlTasks.test.js';
 import './lastChange.test.js';
+import './pwa.test.js';

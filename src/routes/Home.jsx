@@ -8,6 +8,7 @@ import { inspectLedger } from '../domain/controlLedger.js';
 import { reviewTasks } from '../presentation/controlLedgerView.js';
 import { useControlPlans } from '../presentation/controlPlans.js';
 import { useLedgerStore } from '../store/ledgerStore.js';
+import { InstallHint } from '../components/InstallMilFi.jsx';
 
 const cardClass = 'block p-6 rounded-[24px] shadow-soft border-2';
 const MISSING = { 'missing-income': 'Falta el ingreso del mes', deficit: 'El ingreso no cubre el GF aplicado',
@@ -37,8 +38,9 @@ export default function Home() {
       <header className="mt-2 mb-6 flex items-center justify-between gap-4">
         <div><h1 className="text-3xl font-bold tracking-tight mb-1">MilFi 🌸</h1>
           <p className="text-sm first-letter:uppercase">{formatPeriod(period)}</p></div>
-        <img src="/logo.png" alt="Mascota de MilFi" className="w-14 h-14 object-cover rounded-[18px] shadow-soft border-2 border-principal" />
+        <img src="/pwa-192x192.png" alt="Mascota de MilFi" className="w-14 h-14 object-cover rounded-[18px] shadow-soft border-2 border-principal" />
       </header>
+      <InstallHint />
       <div className="grid gap-5 md:grid-cols-2">
         <ModuleCard to="/fiorella" icon={<Flower2 size={28} className="mb-3" aria-hidden="true" />} title="Finanzas de Fiorella"
           description="Ingreso, gastos y ahorro del mes."

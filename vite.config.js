@@ -20,34 +20,51 @@ export default defineConfig({
       registerType: 'autoUpdate',
       // Registered from src/main.jsx so a new version reloads the page once it is active.
       injectRegister: false,
-      workbox: { cleanupOutdatedCaches: true, clientsClaim: true, skipWaiting: true },
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],
+      // Manifest icons are precached by the plugin; the Apple icon is not in the manifest.
+      includeAssets: ['apple-touch-icon.png'],
+      workbox: {
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
+        // Only the static shell is precached: page, compiled JS and CSS, manifest and icons.
+        globPatterns: ['**/*.{js,css,html}'],
+        // Opening any MilFi address offline loads the shell; it then says that data need a connection.
+        navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/^\/(auth|rest|storage|functions|realtime|graphql)\/v1\//],
+        // Financial data are never cached: every request to another origin (the Supabase
+        // project from VITE_SUPABASE_URL: Auth, REST, Storage, Functions) and every
+        // Supabase-style path on this origin goes to the network only. Writes (POST, PATCH,
+        // DELETE) are never matched by a route, so the service worker never touches them.
+        // The Quicksand font is the one cross-origin static file kept, so the shell keeps its look.
+        runtimeCaching: [
+          { urlPattern: ({ url }) => url.hostname === 'fonts.googleapis.com', handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'milfi-font-css', expiration: { maxEntries: 4 } } },
+          { urlPattern: ({ url }) => url.hostname === 'fonts.gstatic.com', handler: 'CacheFirst',
+            options: { cacheName: 'milfi-font-files', cacheableResponse: { statuses: [0, 200] }, expiration: { maxEntries: 8, maxAgeSeconds: 365 * 24 * 60 * 60 } } },
+          { urlPattern: ({ sameOrigin }) => !sameOrigin, handler: 'NetworkOnly' },
+          { urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/(auth|rest|storage|functions|realtime|graphql)\/v1\//.test(url.pathname), handler: 'NetworkOnly' },
+        ],
+      },
       manifest: {
-        name: 'MilFi - Finanzas M&F',
+        id: '/',
+        name: 'MilFi — Finanzas M&F',
         short_name: 'MilFi',
-        description: 'App de finanzas para Milton y Fiorella',
+        description: 'Finanzas de Milton y Fiorella: gastos, presupuestos, metas y control de la pareja.',
+        lang: 'es-PE',
+        dir: 'ltr',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        categories: ['finance'],
         theme_color: '#FDFAF7',
         background_color: '#FDFAF7',
-        display: 'standalone',
         icons: [
-          {
-            src: 'pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png'
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any maskable'
-          }
-        ]
-      }
+          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          // The same art inside the central safe circle (80 %), so no launcher mask cuts it.
+          { src: '/pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
     })
   ],
 })

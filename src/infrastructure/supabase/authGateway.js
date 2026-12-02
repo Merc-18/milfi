@@ -1,8 +1,12 @@
 // Adapter over Supabase Auth. Authorization is NOT decided here: permissions are
 // read from the database rows the RLS policies themselves use, never from
 // user_metadata/app_metadata. Errors are mapped to codes; nothing is logged.
+import { networkErrorCode } from '../network.js';
+
 export function authErrorCode(error) {
   if (!error) return null;
+  const network = networkErrorCode(error);
+  if (network) return network;
   const message = String(error.message ?? '').toLowerCase();
   if (error.code === 'invalid_credentials' || message.includes('invalid login credentials')) return 'INVALID_CREDENTIALS';
   if (error.code === 'email_not_confirmed') return 'EMAIL_NOT_CONFIRMED';
@@ -40,19 +44,21 @@ export function createAuthGateway(client) {
     // Trusted assignments, filtered by RLS to the caller's household.
     async loadAccess(userId) {
       const profile = await client.from('profiles').select('user_id, household_id, identity, display_name').eq('user_id', userId).maybeSingle();
-      if (profile.error) return { ok: false, code: 'ACCESS_LOAD_FAILED' };
+      if (profile.error) return { ok: false, code: networkErrorCode(profile.error) ?? 'ACCESS_LOAD_FAILED' };
       if (!profile.data) return { ok: true, profile: null, permissions: [] };
       const permissions = await client.from('module_permissions').select('module, access').eq('user_id', userId).eq('household_id', profile.data.household_id);
-      if (permissions.error) return { ok: false, code: 'ACCESS_LOAD_FAILED' };
+      if (permissions.error) return { ok: false, code: networkErrorCode(permissions.error) ?? 'ACCESS_LOAD_FAILED' };
       return { ok: true, profile: profile.data, permissions: permissions.data };
     },
   };
 }
 
-/** Lazily creates the browser client only when a valid public configuration exists. */
-export async function createBrowserAuthGateway(config) {
+/** Lazily creates the browser client only when a valid public configuration exists.
+ * `fetch` is the guarded fetch (src/infrastructure/network.js) every request uses. */
+export async function createBrowserAuthGateway(config, { fetch } = {}) {
   const { createClient } = await import('@supabase/supabase-js');
   const client = createClient(config.url, config.key, {
+    ...(fetch ? { global: { fetch } } : {}),
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'pkce' },
   });
   return { client, gateway: createAuthGateway(client) };

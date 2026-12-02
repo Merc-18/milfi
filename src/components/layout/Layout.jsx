@@ -6,6 +6,7 @@ import DataSync from '../auth/DataSync.jsx';
 import FiorellaNav from '../FiorellaNav.jsx';
 import DemoBadge from '../DemoBadge.jsx';
 import HeaderStamps from './HeaderStamps.jsx';
+import ConnectionGate from './ConnectionGate.jsx';
 
 const MODULES = [
   { to: '/', icon: Home, label: 'Inicio', end: true },
@@ -20,8 +21,9 @@ const mobileNavClass = 'md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/90 back
   + 'shadow-[0_-8px_30px_rgba(0,0,0,0.04)] pb-safe pt-2 px-6 flex justify-between items-center';
 
 export default function Layout() {
-  const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [pathname]);
+  const { pathname, hash } = useLocation();
+  // A link to a section (/acceso#instalar) is scrolled by its page.
+  useEffect(() => { if (!hash) window.scrollTo({ top: 0 }); }, [pathname, hash]);
 
   return (
     <div className="min-h-dvh w-full bg-fondo">
@@ -29,7 +31,7 @@ export default function Layout() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:gap-4 md:px-8">
           <div className="flex min-w-0 flex-col">
             <NavLink to="/" className={`flex items-center gap-2 self-start font-bold text-lg min-h-11 ${pressClass}`}>
-              <img src="/logo.png" alt="" className="h-8 w-8 rounded-xl object-cover" />MilFi</NavLink>
+              <img src="/pwa-192x192.png" alt="" className="h-8 w-8 rounded-xl object-cover" />MilFi</NavLink>
             <HeaderStamps />
           </div>
           <nav aria-label="Módulos de MilFi" className="hidden md:flex items-center gap-1">
@@ -49,7 +51,7 @@ export default function Layout() {
 
       <main className="mx-auto w-full max-w-6xl min-w-0 px-4 pt-4 pb-32 md:px-8 md:pb-12">
         <DataSync />
-        <AuthGate><Outlet /></AuthGate>
+        <ConnectionGate><AuthGate><Outlet /></AuthGate></ConnectionGate>
       </main>
 
 

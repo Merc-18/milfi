@@ -3,15 +3,27 @@ import { accessFromPermissions } from '../domain/access.js';
 import { readSupabaseConfig } from '../infrastructure/supabase/config.js';
 import { createBrowserAuthGateway } from '../infrastructure/supabase/authGateway.js';
 import { createMilfiPersistence } from '../application/persistence.js';
+import { createGuardedFetch } from '../infrastructure/network.js';
+import { useConnectionStore } from './connectionStore.js';
 
 // status: demo | config-error | initializing | signed-out | expired | signing-in
 //         | loading-access | ready | no-access | error
 // "demo" means Supabase is not configured: the app runs without authentication,
 // with session-only invented data, and says so. It is never presented as secure.
 // Signing out or expiring always drops the persistence handle (and so the loaded data).
+// A network failure is "error" with OFFLINE or NETWORK_ERROR, never "expired": the
+// stored session is kept and retry() resumes it when the connection returns.
 const signedOutState = { user: null, profile: null, access: null, persistence: null };
+const NETWORK = new Set(['OFFLINE', 'NETWORK_ERROR']);
 
-export function createSessionStore({ config, connect = createBrowserAuthGateway } = {}) {
+// Every Supabase request reports to the connection store and is refused offline.
+const browserFetch = connection => createGuardedFetch({
+  isOnline: () => globalThis.navigator?.onLine !== false,
+  onReachable: () => connection.getState().reachable(),
+  onUnreachable: () => connection.getState().unreachable(),
+});
+
+export function createSessionStore({ config, connect = createBrowserAuthGateway, connection = useConnectionStore } = {}) {
   const settings = config ?? readSupabaseConfig(import.meta.env ?? {});
   return create((set, get) => {
     let gateway = null;
@@ -30,6 +42,16 @@ export function createSessionStore({ config, connect = createBrowserAuthGateway 
         persistence: ready && client ? createMilfiPersistence(client, { householdId: result.profile.household_id }) : null });
     };
 
+    const resume = async () => {
+      const session = await gateway.getSession();
+      if (!session.ok) {
+        return set(NETWORK.has(session.code) ? { ...signedOutState, status: 'error', error: session.code }
+          : { ...signedOutState, status: 'expired', error: session.code });
+      }
+      if (!session.user) return set({ ...signedOutState, status: 'signed-out' });
+      await loadAccess(session.user);
+    };
+
     return {
       ...(settings.status === 'unconfigured' ? { mode: 'demo', status: 'demo' }
         : settings.status === 'configured' ? { mode: 'auth', status: 'initializing' }
@@ -38,7 +60,7 @@ export function createSessionStore({ config, connect = createBrowserAuthGateway 
       async start() {
         if (settings.status !== 'configured' || gateway) return;
         try {
-          ({ gateway, client = null } = await connect(settings));
+          ({ gateway, client = null } = await connect(settings, { fetch: browserFetch(connection) }));
         } catch {
           return set({ status: 'error', error: 'AUTH_CLIENT_UNAVAILABLE' });
         }
@@ -49,10 +71,15 @@ export function createSessionStore({ config, connect = createBrowserAuthGateway 
             signingOut = false;
           } else if (event === 'SIGNED_IN' && user && get().user?.id !== user.id) loadAccess(user);
         });
-        const session = await gateway.getSession();
-        if (!session.ok) return set({ ...signedOutState, status: 'expired', error: session.code });
-        if (!session.user) return set({ ...signedOutState, status: 'signed-out' });
-        await loadAccess(session.user);
+        await resume();
+      },
+      // After a network failure: read the stored session again and its permissions.
+      async retry() {
+        const { status, user } = get();
+        if (status !== 'error') return;
+        if (!gateway) return get().start();
+        if (user) return loadAccess(user);
+        return resume();
       },
       async signIn(email, password) {
         if (!gateway) return { ok: false, code: 'AUTH_NOT_CONFIGURED' };

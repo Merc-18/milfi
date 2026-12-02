@@ -3,6 +3,8 @@
 // because PostgREST would otherwise serialize NUMERIC as a lossy JSON number.
 // Domain contracts are unchanged: these functions only translate shapes.
 
+import { networkErrorCode } from '../network.js';
+
 const AUDIT = 'revision, created_by, updated_by, created_at, updated_at';
 export const COLUMNS = Object.freeze({
   control_contribution_commitments: `id, household_id, period_year, period_month, contributor_identity, currency, purpose, amount::text, note, ${AUDIT}`,
@@ -92,6 +94,8 @@ export const savingsGoalFromRow = row => ({ ...fiorellaMeta(row), provenance: ro
 // Postgres error codes only; messages may echo data and are never surfaced.
 export function persistenceErrorCode(error) {
   if (!error) return null;
+  const network = networkErrorCode(error);
+  if (network) return network;
   return { 42501: 'FORBIDDEN', 23505: 'DUPLICATE', 23514: 'CONSTRAINT_VIOLATION', 23503: 'REFERENCE_VIOLATION', 23502: 'MISSING_VALUE',
     40001: 'STALE_REVISION', PGRST301: 'SESSION_EXPIRED' }[error.code] ?? 'PERSISTENCE_ERROR';
 }
@@ -107,9 +111,19 @@ export function createRepository(client, table) {
       const { data, error } = await query;
       return error ? failure(error) : { ok: true, rows: data };
     },
+    // Ids are created in the browser and kept by the form until the save is
+    // confirmed, so a repeated insert finds its own row instead of a second one.
+    // When the answer was lost (NETWORK_ERROR) the row is looked up before
+    // reporting: if it landed, the save is confirmed; if not, nothing is retried.
     async insert(row) {
       const { data, error } = await client.from(table).insert(row).select(columns).single();
-      return error ? failure(error) : { ok: true, row: data };
+      if (!error) return { ok: true, row: data };
+      const code = persistenceErrorCode(error);
+      if (row.id && (code === 'DUPLICATE' || code === 'NETWORK_ERROR')) {
+        const stored = await client.from(table).select(columns).eq('id', row.id).maybeSingle();
+        if (!stored.error && stored.data) return { ok: true, row: stored.data, confirmed: true };
+      }
+      return { ok: false, code };
     },
     // Applies only if the stored revision is still the one the client read.
     async update(id, expectedRevision, changes) {

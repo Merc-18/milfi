@@ -3,6 +3,7 @@ import { contributionParts } from '../../domain/controlContributions.js';
 import { useState } from 'react';
 import { controlExplanation } from '../../presentation/control.js';
 import { noticeClass } from '../../presentation/tones.js';
+import { useDraftId } from '../../presentation/draftId.js';
 import { useLedgerStore } from '../../store/ledgerStore.js';
 import { buttonClass, fieldClass } from '../FiorellaSession.jsx';
 import { segmentClass, segmentGroupClass } from '../gastos/formStyles.js';
@@ -45,6 +46,8 @@ export default function MovementForm({ record, selected, onDone, onCancel }) {
   const [duplicate, setDuplicate] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const draft = useDraftId();
+  const operation = useDraftId();
   const savings = kind === 'deposit' && purpose === 'savings';
   // Until chosen, the contributor follows the workbook columns: gastos → Milton, ahorro → Fiorella.
   const who = contributor ?? (purpose === 'savings' ? 'fiorella' : 'milton');
@@ -61,13 +64,13 @@ export default function MovementForm({ record, selected, onDone, onCancel }) {
         regular: contributionType === 'extraordinary' ? '0' : contributionType === 'combined' ? subtractAmounts(total, extraPart) : amount,
         extra: contributionType === 'habitual' ? '0' : contributionType === 'combined' ? extra : amount };
     }
-    const result = await useLedgerStore.getState().saveEntry({ id: record?.id ?? crypto.randomUUID(), expectedRevision: record?.revision ?? 0,
-      operationId: record ? undefined : crypto.randomUUID(), kind, effectiveDate: date, period: monthOf(date), currency, amount,
+    const result = await useLedgerStore.getState().saveEntry({ id: record?.id ?? draft.take(), expectedRevision: record?.revision ?? 0,
+      operationId: record ? undefined : operation.take(), kind, effectiveDate: date, period: monthOf(date), currency, amount,
       contributorId: kind === 'deposit' ? who : null, purpose: kind === 'deposit' ? purpose : 'savings',
       planPeriod: savings && assignPlan ? plan : null, contribution,
       description, provenanceNote: note.trim() || 'Registrado en MilFi', distinctOperationReason: distinct });
     setSaving(false);
-    if (result.ok) { onDone(record ? 'Movimiento actualizado, pendiente de revisión.' : 'Movimiento registrado, pendiente de revisión.'); return; }
+    if (result.ok) { draft.release(); operation.release(); onDone(record ? 'Movimiento actualizado, pendiente de revisión.' : 'Movimiento registrado, pendiente de revisión.'); return; }
     if (result.errors?.[0] === DUPLICATE) setDuplicate(true);
     else setError(controlExplanation(result.errors?.[0]));
   };

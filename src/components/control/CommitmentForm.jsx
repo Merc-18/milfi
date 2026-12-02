@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDraftId } from '../../presentation/draftId.js';
 import { useLedgerStore } from '../../store/ledgerStore.js';
 import { buttonClass, fieldClass } from '../FiorellaSession.jsx';
 import { formatPeriod } from '../../presentation/format.js';
@@ -17,11 +18,13 @@ export default function CommitmentForm({ period, onDone }) {
   const [choice, setChoice] = useState({ who: 'milton', currency: 'PEN', purpose: 'expenses' });
   const [amount, setAmount] = useState(''); const [note, setNote] = useState(''); const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState(''); const [saving, setSaving] = useState(false);
+  const draft = useDraftId();
   const submit = async event => {
     event.preventDefault(); setSaving(true); setError('');
-    const result = await useLedgerStore.getState().saveCommitment({ id: crypto.randomUUID(), contributorId: choice.who, currency: choice.currency,
+    const result = await useLedgerStore.getState().saveCommitment({ id: draft.take(), contributorId: choice.who, currency: choice.currency,
       purpose: choice.purpose, amount, note, confirmed, period });
     setSaving(false);
+    if (result.ok) draft.release();
     if (result.ok) onDone('Compromiso registrado para este periodo.');
     else setError(result.errors?.[0] === 'DUPLICATE' ? DUPLICATE_TEXT : controlExplanation(result.errors?.[0]));
   };

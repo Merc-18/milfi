@@ -43,6 +43,8 @@ const explanations = {
   SESSION_EXPIRED: 'Tu sesión expiró. Inicia sesión de nuevo; no se guardó nada.',
   NOT_CONNECTED: 'No hay conexión con MilFi. No se guardó nada.',
   PERSISTENCE_ERROR: 'No se pudo guardar en MilFi (conexión o servidor). No se guardó nada; inténtalo de nuevo.',
+  OFFLINE: 'Sin conexión a Internet. No se guardó nada; lo que escribiste sigue aquí. Guarda cuando vuelva la conexión.',
+  NETWORK_ERROR: 'Se perdió la conexión al guardar y no se pudo confirmar. Cuando vuelva, pulsa Guardar otra vez: MilFi comprueba primero si ya quedó guardado y no lo duplica.',
   MOVEMENT_NOT_FOUND: 'El movimiento ya no está disponible. Actualiza los datos.',
   BACKDATED_CHANGE: 'La fecha del cambio no puede preceder al último cambio registrado.',
   INCOMPLETE_DEMO_REVIEW: 'Completa responsable, motivo, referencia y decisión de la revisión demostrativa.',

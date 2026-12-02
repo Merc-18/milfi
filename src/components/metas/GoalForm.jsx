@@ -5,6 +5,7 @@ import { formatAmount } from '../../presentation/format.js';
 import { ceilCents, monthsToReach } from '../../presentation/goalPlan.js';
 import { noticeClass } from '../../presentation/tones.js';
 import { normalizeAmount } from '../../domain/amounts.js';
+import { useDraftId } from '../../presentation/draftId.js';
 import { useStore } from '../../store/useStore.js';
 import { buttonClass, fieldClass, MoneyInput } from '../FiorellaSession.jsx';
 
@@ -14,7 +15,7 @@ const MESSAGES = {
   INVALID_GOAL_ID_OR_TITLE: 'Ponle un nombre de hasta 120 caracteres.',
 };
 const PERSISTENCE = new Set(['STALE_REVISION', 'DUPLICATE', 'FORBIDDEN', 'CONSTRAINT_VIOLATION', 'SESSION_EXPIRED', 'NOT_FOUND_OR_FORBIDDEN',
-  'NOT_CONNECTED', 'PERSISTENCE_ERROR']);
+  'NOT_CONNECTED', 'PERSISTENCE_ERROR', 'OFFLINE', 'NETWORK_ERROR']);
 
 // Months are required by the domain; with a capacity they start as M ("Con tu plan,
 // unos M meses") until the person types their own value, which is then kept.
@@ -28,6 +29,7 @@ export default function GoalForm({ record, capacity, onDone, onCancel }) {
   const [touched, setTouched] = useState(!!record);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const draft = useDraftId();
   const amount = normalizeAmount(target);
   const suggested = amount && capacity ? monthsToReach(amount, capacity) : null;
   const effective = touched || !suggested ? months : String(suggested);
@@ -37,9 +39,10 @@ export default function GoalForm({ record, capacity, onDone, onCancel }) {
   const submit = async event => {
     event.preventDefault();
     setSaving(true); setError('');
-    const result = await save({ id: base?.id ?? crypto.randomUUID(), expectedRevision: base?.revision ?? 0, title, target, months: effective,
+    const result = await save({ id: base?.id ?? draft.take(), expectedRevision: base?.revision ?? 0, title, target, months: effective,
       occurredAt: new Date().toISOString() });
     setSaving(false);
+    if (result.ok) draft.release();
     if (result.ok) onDone(result.unchanged ? 'La meta no cambió.' : base ? 'Meta actualizada.' : 'Meta guardada.');
     else setError(MESSAGES[result.errors?.[0]] ?? (PERSISTENCE.has(result.errors?.[0]) ? sessionResultMessage(result, persisted)
       : 'Revisa nombre, objetivo y meses. No se guardó nada.'));

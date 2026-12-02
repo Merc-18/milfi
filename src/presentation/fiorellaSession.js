@@ -28,6 +28,8 @@ const errors = {
   NOT_FOUND_OR_FORBIDDEN: 'El registro ya no existe o no tienes permiso para modificarlo.',
   NOT_CONNECTED: 'No hay conexión con MilFi. No se guardó nada.',
   PERSISTENCE_ERROR: 'No se pudo guardar en MilFi (error de conexión o del servidor). No se guardó nada; inténtalo de nuevo.',
+  OFFLINE: 'Sin conexión a Internet. No se guardó nada; lo que escribiste sigue aquí. Guarda cuando vuelva la conexión.',
+  NETWORK_ERROR: 'Se perdió la conexión al guardar y no se pudo confirmar. Cuando vuelva, pulsa Guardar otra vez: MilFi comprueba primero si ya quedó guardado y no lo duplica.',
 };
 export function sessionResultMessage(result, persisted = false) {
   if (result.ok) return result.unchanged ? 'Sin cambios; no se creó otro registro.'
@@ -35,7 +37,8 @@ export function sessionResultMessage(result, persisted = false) {
   return errors[result.errors?.[0]] ?? 'Revisa los campos. Usa importes no negativos con punto decimal, una fecha válida y descripción de hasta 300 caracteres.';
 }
 
-export function sessionCommand(kind, period, existing, fields) {
-  return { kind, period, id: existing?.id ?? crypto.randomUUID(), expectedRevision: existing?.revision ?? 0,
+// `draftId`: the id a form keeps for a new record until its save is confirmed (useDraftId).
+export function sessionCommand(kind, period, existing, { draftId, ...fields }) {
+  return { kind, period, id: existing?.id ?? draftId ?? crypto.randomUUID(), expectedRevision: existing?.revision ?? 0,
     eventId: crypto.randomUUID(), occurredAt: new Date().toISOString(), ...fields };
 }

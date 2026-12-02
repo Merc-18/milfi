@@ -3,6 +3,7 @@ import { FINANCIAL_RULES } from '../../domain/financialRules.js';
 import { sessionCommand, sessionResultMessage, usePersisted } from '../../presentation/fiorellaSession.js';
 import { formatPeriod, todayInLima } from '../../presentation/format.js';
 import { noticeClass } from '../../presentation/tones.js';
+import { useDraftId } from '../../presentation/draftId.js';
 import { usePeriodStore } from '../../store/periodStore.js';
 import { useStore } from '../../store/useStore.js';
 import { buttonClass, fieldClass } from '../FiorellaSession.jsx';
@@ -18,6 +19,7 @@ const label = (id, text) => <label htmlFor={id} className="block font-bold text-
 
 function ExpenseForm({ input, period, record, suggestions, onDone, onCancel }) {
   const save = useStore(state => state.saveFiorellaDemo);
+  const draft = useDraftId();
   const select = usePeriodStore(state => state.selectPeriod);
   const persisted = usePersisted();
   const today = todayInLima();
@@ -41,8 +43,9 @@ function ExpenseForm({ input, period, record, suggestions, onDone, onCancel }) {
     const target = record ? period : periodOfDate(date) ?? period;
     setSaving(true); setError('');
     const result = await save(sessionCommand('variable-expense', target, base, { effectiveDate: date, categoryId: category,
-      description, amount, subcategory, notes, allowSimilar }));
+      description, amount, subcategory, notes, allowSimilar, draftId: base ? undefined : draft.take() }));
     setSaving(false);
+    if (result.ok) draft.release();
     if (!result.ok) {
       if (result.errors?.[0] === DUPLICATE) setDuplicate(true);
       else setError(sessionResultMessage(result, persisted));
